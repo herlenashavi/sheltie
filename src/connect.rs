@@ -107,7 +107,7 @@ fn write_kubeconfig(r: &Resolved, cluster: &str, info: &aws::EksCluster, local: 
         args += &format!("        - --region\n        - {reg}\n");
     }
     let env = match &r.profile {
-        Some(p) => format!("      env:\n        - name: AWS_PROFILE\n          value: {p}\n"),
+        Some(p) => format!("        env:\n          - name: AWS_PROFILE\n            value: {p}\n"),
         None => String::new(),
     };
     let yaml = format!(
