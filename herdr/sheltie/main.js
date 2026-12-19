@@ -47,7 +47,7 @@ export default class Sheltie extends View {
   rows() {
     const f = this.filter.toLowerCase();
     return (this.targets ?? []).filter((t) =>
-      !f || [t.name, t.kind, t.description ?? "", t.profile ?? ""].join(" ").toLowerCase().includes(f));
+      !f || [t.name, t.kind, t.target ?? "", t.description ?? "", t.profile ?? ""].join(" ").toLowerCase().includes(f));
   }
 
   close() {
@@ -82,6 +82,7 @@ export default class Sheltie extends View {
         .on_click(() => this.go(x, "connect"))
         .child(div().w(46).flex_none().text_size(10.5).font_semibold().text_color(color).child(x.kind.toUpperCase()))
         .child(div().flex_none().text_color(t.foreground).when(on, (d) => d.font_semibold()).child(x.name))
+        .child(div().flex_none().text_size(11.5).text_color(color).when(!!x.target, (d) => d.child(`→ ${x.target}`)))
         .child(div().flex_1().truncate().text_size(11.5).text_color(t.dim).child(x.description ?? ""))
         .child(div().flex_none().text_size(11).text_color(t.dim).child(x.profile ?? ""));
     };

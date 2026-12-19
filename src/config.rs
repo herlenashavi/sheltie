@@ -108,6 +108,23 @@ pub struct Listing<'a> {
     pub description: Option<&'a str>,
     pub profile: Option<&'a str>,
     pub region: Option<&'a str>,
+    /// What the target reaches: the instance, endpoint or cluster.
+    pub target: Option<String>,
+}
+
+impl Kind {
+    /// The remote resource, for labels: `host:port`, a cluster, or None (shell).
+    pub fn resource(&self) -> Option<String> {
+        let with_port = |r: &str, p: &Option<u16>| p.map_or(r.to_string(), |p| format!("{r}:{p}"));
+        match self {
+            Kind::Shell => None,
+            Kind::Rds { host, cluster, db_instance, port, .. } => {
+                host.as_ref().or(cluster.as_ref()).or(db_instance.as_ref()).map(|r| with_port(r, port))
+            }
+            Kind::Tunnel { host, port, .. } => Some(format!("{host}:{port}")),
+            Kind::Eks { cluster, .. } => Some(cluster.clone()),
+        }
+    }
 }
 
 impl Config {
@@ -153,9 +170,48 @@ impl Config {
                 description: t.description.as_deref(),
                 profile: t.profile.as_deref().or(self.defaults.profile.as_deref()),
                 region: t.region.as_deref().or(self.defaults.region.as_deref()),
+                target: t.kind.resource().or_else(|| t.instance.clone().or_else(|| self.defaults.instance.clone())),
             })
             .collect()
     }
 }
 
 pub const EXAMPLE: &str = include_str!("../examples/targets.toml");
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn listing_target_labels() {
+        let cfg: Config = toml::from_str(
+            r#"
+            defaults = { instance = "i-bastion" }
+            [[target]]
+            name = "box"
+            kind = "shell"
+            [[target]]
+            name = "db"
+            kind = "rds"
+            cluster = "prod-aurora"
+            port = 5432
+            [[target]]
+            name = "redis"
+            kind = "tunnel"
+            host = "cache.internal"
+            port = 6379
+            [[target]]
+            name = "k8s"
+            kind = "eks"
+            cluster = "main"
+            "#,
+        )
+        .unwrap();
+        let got: Vec<_> = cfg.listings().into_iter().map(|l| l.target).collect();
+        assert_eq!(
+            got,
+            [Some("i-bastion"), Some("prod-aurora:5432"), Some("cache.internal:6379"), Some("main")]
+                .map(|s| s.map(String::from))
+        );
+    }
+}
