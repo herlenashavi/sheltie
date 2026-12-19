@@ -22,6 +22,7 @@ pub enum Mode {
 }
 
 pub fn run(r: &Resolved, mode: Mode, port_override: Option<u16>) -> Result<()> {
+    label_terminal(r, mode);
     aws::ensure_login(r)?;
     let instance = aws::find_instance(r)?;
     match r.target.kind.clone() {
@@ -46,6 +47,27 @@ pub fn run(r: &Resolved, mode: Mode, port_override: Option<u16>) -> Result<()> {
             eks(r, &instance, &cluster, local, mode)
         }
     }
+}
+
+/// Inside Herdr, label this terminal with what it reaches, for pane headers to show.
+/// Best effort: outside Herdr, or without `hc`, nothing happens.
+fn label_terminal(r: &Resolved, mode: Mode) {
+    let Ok(id) = std::env::var("HC_TERMINAL_ID") else { return };
+    let t = &r.target;
+    let name = match mode {
+        Mode::Connect => format!("{}:{}", t.kind.label(), t.name),
+        Mode::TunnelOnly => format!("⇄ {}", t.name),
+    };
+    let label = match t.kind.resource().or_else(|| r.instance.clone()) {
+        Some(res) => format!("{name} → {res}"),
+        None => name,
+    };
+    let _ = Command::new("hc")
+        .args(["label", &id, &format!("sheltie={label}")])
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
 }
 
 fn shell(r: &Resolved, instance: &str) -> Result<()> {
